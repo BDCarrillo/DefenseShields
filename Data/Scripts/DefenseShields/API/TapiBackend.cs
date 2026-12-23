@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using DefenseShields.Support;
 using Sandbox.Game.Entities;
@@ -70,6 +70,8 @@ namespace DefenseShields
             ["IsBlockProtected"] = new Func<IMySlimBlock, bool>(TAPI_IsBlockProtected),
             ["GetLastAttackers"] = new Action<MyEntity, ICollection<MyTuple<long, float, uint>>>(TAPI_GetLastAttackers),
             ["IsFortified"] = new Func<IMyTerminalBlock, bool>(TAPI_IsFortified),
+            ["SwitchVanillaWeaponHandler"] = new Action<bool>(TAPI_SwitchVanillaWeaponHandler),
+            ["GetGridAmmoDamageMultiplier"] = new Func<IMyCubeGrid, float>(TAPI_GetGridAmmoDamageMultiplier),
         };
 
         private readonly Dictionary<string, Delegate> _terminalPbApiMethods = new Dictionary<string, Delegate>()
@@ -698,6 +700,24 @@ namespace DefenseShields
             var success = remove ? logic.EntityBypass.Remove(ent) : logic.EntityBypass.Add(ent);
 
             return success;
+        }
+
+        // Compatibility only. Keep legacy projectile handling unchanged.
+        private static void TAPI_SwitchVanillaWeaponHandler(bool enabled) { }
+
+        private static float TAPI_GetGridAmmoDamageMultiplier(IMyCubeGrid grid)
+        {
+            var session = Session.Instance;
+            ShieldGridComponent comp;
+            if (grid == null || grid.MarkedForClose || session == null ||
+                !session.IdToBus.TryGetValue(grid.EntityId, out comp)) return 1f;
+
+            var shield = comp?.DefenseShields;
+            var state = shield?.DsState?.State;
+            if (state == null || !state.Online || state.Lowered || state.Sleeping ||
+                state.Suspended || state.Overload) return 1f;
+
+            return shield.ReInforcedShield ? 16f : 1f;
         }
 
         private static bool TAPI_GridHasShield(IMyCubeGrid grid)

@@ -10,7 +10,7 @@ using System.Collections.Immutable;
 
 namespace DefenseShields
 {
-    internal class ShieldApi
+    internal partial class ShieldApi
     {
         private bool _apiInit;
         private Func<IMyTerminalBlock, RayD, long, float, bool, bool, Vector3D?> _rayAttackShield; // negative damage values heal
@@ -39,6 +39,7 @@ namespace DefenseShields
         private Func<IMyTerminalBlock, string> _shieldStatus;
         private Func<IMyTerminalBlock, IMyEntity, bool, bool> _entityBypass;
         private Func<IMyCubeGrid, bool> _gridHasShield;
+        private Func<IMyCubeGrid, float> _getGridAmmoDamageMultiplier;
         private Func<IMyCubeGrid, bool> _gridShieldOnline;
         private Func<IMyEntity, bool> _protectedByShield;
         private Func<IMyEntity, IMyTerminalBlock> _getShieldBlock;
@@ -57,6 +58,7 @@ namespace DefenseShields
         private Func<MyEntity, MyTuple<bool, Vector3I>> _getFacesFast;
         private Action<MyEntity, ICollection<MyTuple<long, float, uint>>> _getLastAttackers;
         private Func<IMyTerminalBlock, bool> _isFortified;
+        private Action<bool> _switchVanillaWeaponHandler;
 
         private Action<long> _addAtacker;
 
@@ -107,6 +109,7 @@ namespace DefenseShields
                 _isRegistered = false;
                 MyAPIGateway.Utilities.UnregisterMessageHandler(Channel, HandleMessage);
             }
+            _apiInit = false;
             IsReady = false;
         }
 
@@ -152,13 +155,14 @@ namespace DefenseShields
             _getShieldInfo = (Func<MyEntity, MyTuple<bool, bool, float, float, float, int>>)delegates["GetShieldInfo"];
             _getModulationInfo = (Func<MyEntity, MyTuple<bool, bool, float, float>>)delegates["GetModulationInfo"];
             _getFaceInfo = (Func<IMyTerminalBlock, Vector3D, bool, MyTuple<bool, int, int, float, float>>)delegates["GetFaceInfo"];
-            _getFaceInfoAndPenChance = (Func<IMyTerminalBlock, Vector3D, bool, MyTuple<bool, int, int, float, float,float>>)delegates["GetFaceInfoAndPenChance"];
+            _getFaceInfoAndPenChance = (Func<IMyTerminalBlock, Vector3D, bool, MyTuple<bool, int, int, float, float, float>>)delegates["GetFaceInfoAndPenChance"];
             _addAtacker = (Action<long>)delegates["AddAttacker"];
             _isBlockProtected = (Func<IMySlimBlock, bool>)delegates["IsBlockProtected"];
             _getFacesFast = (Func<MyEntity, MyTuple<bool, Vector3I>>)delegates["GetFacesFast"];
             _getLastAttackers = (Action<MyEntity, ICollection<MyTuple<long, float, uint>>>)delegates["GetLastAttackers"];
             _isFortified = (Func<IMyTerminalBlock, bool>)delegates["IsFortified"];
-
+            _switchVanillaWeaponHandler = (Action<bool>)delegates["SwitchVanillaWeaponHandler"];
+            _getGridAmmoDamageMultiplier = (Func<IMyCubeGrid, float>)delegates["GetGridAmmoDamageMultiplier"];
         }
 
         public Vector3D? RayAttackShield(IMyTerminalBlock block, RayD ray, long attackerId, float damage, bool energy, bool drawParticle) =>
@@ -193,6 +197,7 @@ namespace DefenseShields
         public bool IsShieldUp(IMyTerminalBlock block) => _isShieldUp?.Invoke(block) ?? false;
         public string ShieldStatus(IMyTerminalBlock block) => _shieldStatus?.Invoke(block) ?? string.Empty;
         public bool EntityBypass(IMyTerminalBlock block, IMyEntity entity, bool remove = false) => _entityBypass?.Invoke(block, entity, remove) ?? false;
+        public float GetGridAmmoDamageMultiplier(IMyCubeGrid grid) => _getGridAmmoDamageMultiplier?.Invoke(grid) ?? 1f;
         public bool GridHasShield(IMyCubeGrid grid) => _gridHasShield?.Invoke(grid) ?? false;
         public bool GridShieldOnline(IMyCubeGrid grid) => _gridShieldOnline?.Invoke(grid) ?? false;
         public bool ProtectedByShield(IMyEntity entity) => _protectedByShield?.Invoke(entity) ?? false;
@@ -213,5 +218,11 @@ namespace DefenseShields
         public MyTuple<bool, Vector3I> GetFacesFast(MyEntity entity) => _getFacesFast?.Invoke(entity) ?? new MyTuple<bool, Vector3I>();
         public void GetLastAttackers(MyEntity entity, ICollection<MyTuple<long, float, uint>> collection) => _getLastAttackers?.Invoke(entity, collection);
         public bool IsFortified(IMyTerminalBlock block) => _isFortified?.Invoke(block) ?? false;
+
+        /// <summary>
+        /// Switch DefenseShields' own handler for Vanilla Projectiles and Missiles
+        /// </summary>
+        /// <param name="enabled">default is true, set to false to turn off DefenseShields' vanilla handler</param>
+        public void SwitchVanillaWeaponHandler(bool enabled) => _switchVanillaWeaponHandler?.Invoke(enabled);
     }
 }
